@@ -1,0 +1,57 @@
+From 38ddcc4a8ffc18b648e72cef48693732bbed75e3 Mon Sep 17 00:00:00 2001
+From: creative-andrew <andres@netzstrategen.com>
+Date: Tue, 15 Dec 2026 12:28:46 +0100
+Subject: [PATCH] fix(export-media-library): WP-CLI fatals when run from a
+ folder with its own vendor/autoload.php.
+
+index.php and run.php load their files with relative paths. PHP resolves
+those against the include_path, whose "." is the current working directory,
+before the plugin folder. Run from a Composer-based project root (Bedrock),
+`require 'vendor/autoload.php'` loads the project autoloader instead of the
+plugin's own, and WordPress dies while loading plugins:
+
+  Class "MassEdge\WordPress\Plugin\ExportMediaLibrary\Plugin" not found
+  in export-media-library/run.php:15
+
+Prefix the three requires with __DIR__.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ index.php | 4 ++--
+ run.php   | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/index.php b/index.php
+index d16bb2d..382e362 100644
+--- a/index.php
++++ b/index.php
+@@ -15,11 +15,11 @@ if ( ! defined( 'ABSPATH' ) ) {
+ }
+ 
+ // ensure all dependencies met before fully initializing plugin code
+-require 'lib/DependencyCheck.php';
++require __DIR__ . '/lib/DependencyCheck.php';
+ $massEdgeWordPressPluginEmlDependencyCheck = new MassEdgeWordPressPluginExportMediaLibraryDependencyCheck( __FILE__ );
+ if ( ! $massEdgeWordPressPluginEmlDependencyCheck->run() ) {
+ 	return;
+ }
+ 
+ define( 'MASSEDGE_WORDPRESS_PLUGIN_EXPORT_MEDIA_LIBRARY_PLUGIN_PATH', __FILE__ );
+-require 'run.php';
++require __DIR__ . '/run.php';
+diff --git a/run.php b/run.php
+index 4e8d73f..669e982 100644
+--- a/run.php
++++ b/run.php
+@@ -9,7 +9,7 @@ if ( ! defined( 'MASSEDGE_WORDPRESS_PLUGIN_EXPORT_MEDIA_LIBRARY_PLUGIN_PATH' ) )
+ // local autoloader would not be required if the plugin is installed using
+ // composer, while a regular WordPress install will need the local autoloader.
+ if ( ! class_exists( 'MassEdge\\WordPress\\Plugin\\ExportMediaLibrary\\Plugin' ) ) {
+-	require 'vendor/autoload.php';
++	require __DIR__ . '/vendor/autoload.php';
+ }
+ 
+ ( new MassEdge\WordPress\Plugin\ExportMediaLibrary\Plugin(
+-- 
+2.54.0 (Apple Git-157)
+
